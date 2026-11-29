@@ -14,30 +14,21 @@ export default async function handler(req, res) {
   const { customerEmail, orderNo, newStatus, broadcastAnnouncement } = req.body;
 
   try {
-    // 1. BROADCAST TO ALL USERS
+    // 1. BROADCAST TO TOPIC (Fixes the announcement issue)
     if (broadcastAnnouncement) {
-      const usersSnapshot = await admin.firestore().collection('users').get();
-      const tokens = [];
-      usersSnapshot.forEach(doc => {
-          const t = doc.data().fcmToken;
-          if (t) tokens.push(t);
-      });
+      const message = {
+        topic: 'all_customers',
+        notification: { 
+            title: "Sudsy Announcement", 
+            body: broadcastAnnouncement 
+        }
+      };
       
-      // Send to each user individually to prevent one bad token from failing the whole batch
-      for (const token of tokens) {
-          try {
-              await admin.messaging().send({
-                  token: token,
-                  notification: { title: "Sudsy Announcement", body: broadcastAnnouncement }
-              });
-          } catch (err) {
-              console.log("Error sending to token:", token, err.message);
-          }
-      }
-      return res.status(200).json({ success: true, message: "Broadcasted to " + tokens.length + " users" });
+      await admin.messaging().send(message);
+      return res.status(200).json({ success: true, message: "Broadcasted to topic" });
     }
 
-    // 2. SINGLE ORDER UPDATE
+    // 2. SINGLE ORDER UPDATE (Already working, kept as is)
     const db = admin.firestore();
     const userDoc = await db.collection('users').doc(customerEmail).get();
     const token = userDoc.data()?.fcmToken;
