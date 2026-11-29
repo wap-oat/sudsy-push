@@ -1,6 +1,5 @@
 const admin = require('firebase-admin');
 
-// This tells the server to use the secret key you will paste into Vercel later
 const serviceAccount = JSON.parse(process.env.FIREBASE_KEY);
 
 if (!admin.apps.length) {
@@ -12,9 +11,28 @@ if (!admin.apps.length) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).send('Method Not Allowed');
 
-  const { customerEmail, orderNo, newStatus } = req.body;
+  const { customerEmail, orderNo, newStatus, broadcastAnnouncement } = req.body;
 
   try {
+    // 1. BROADCAST TO ALL
+    if (broadcastAnnouncement) {
+      const usersSnapshot = await admin.firestore().collection('users').get();
+      const tokens = [];
+      usersSnapshot.forEach(doc => {
+          const t = doc.data().fcmToken;
+          if (t) tokens.push(t);
+      });
+      
+      if (tokens.length > 0) {
+          await admin.messaging().sendEachForMulticast({
+              tokens: tokens,
+              notification: { title: "Sudsy Announcement", body: broadcastAnnouncement }
+          });
+      }
+      return res.status(200).json({ success: true, message: "Broadcasted" });
+    }
+
+    // 2. SINGLE UPDATE
     const db = admin.firestore();
     const userDoc = await db.collection('users').doc(customerEmail).get();
     const token = userDoc.data()?.fcmToken;
