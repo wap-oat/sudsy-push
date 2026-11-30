@@ -11,7 +11,7 @@ if (!admin.apps.length) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).send('Method Not Allowed');
 
-  const { customerEmail, orderNo, newStatus, broadcastAnnouncement, adminNewOrder } = req.body;
+  const { customerEmail, orderNo, newStatus, broadcastAnnouncement, adminNewOrder, adminCanceledOrder } = req.body;
 
   try {
     // 1. NEW ORDER ALERT FOR ADMINS
@@ -21,6 +21,21 @@ export default async function handler(req, res) {
         notification: {
           title: "New Laundry Order! 🧺",
           body: adminNewOrder
+        },
+        android: {
+          priority: 'high',
+          notification: { channelId: 'admin_alerts' }
+        }
+      });
+      return res.status(200).json({ success: true });
+    }
+        // 1b. ORDER CANCELED ALERT FOR ADMINS
+    if (adminCanceledOrder) {
+      await admin.messaging().send({
+        topic: 'admins',
+        notification: {
+          title: "Order Canceled ❌",
+          body: adminCanceledOrder
         },
         android: {
           priority: 'high',
